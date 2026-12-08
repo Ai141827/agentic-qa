@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+
+# Playwright test results
+test-results/
+playwright-report/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# macOS
+.DS_Store
+
+# Logs
+*.log
+
+# Generated HTML reports
+reports/html-report/
