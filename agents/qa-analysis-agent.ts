@@ -73,9 +73,13 @@ export async function analyseRequirement(
 
   const systemPrompt = await readFile(promptPath, 'utf-8');
 
+  // Allow up to 5 minutes for Ollama to respond
+const timeoutSignal = AbortSignal.timeout(300000);
+
   // Send the requirement to the local Ollama API.
   const response = await fetch('http://localhost:11434/api/chat', {
     method: 'POST',
+    signal: timeoutSignal,
     headers: {
       'Content-Type': 'application/json'
     },

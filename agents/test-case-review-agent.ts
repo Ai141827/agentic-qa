@@ -128,7 +128,7 @@ export function enforceReviewConsistency(
 
 
 export function hasCompleteReviewCoverage(
-   generatedCases: {
+  generatedCases: {
     testCases: { testCaseId: string }[];
   },
   review: TestCaseReviewResult
@@ -175,22 +175,26 @@ export async function reviewTestCases(
 
   const systemPrompt = await readFile(promptPath, 'utf-8');
 
-// Send the review request to the local Ollama API.
-const response = await fetch('http://localhost:11434/api/chat', {
-  method: 'POST',
-  headers: {
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({
-    model: 'qwen3.5:9b',
-    messages: [
-      {
-        role: 'system',
-        content: systemPrompt
-      },
-      {
-        role: 'user',
-        content: `
+const timeoutSignal = AbortSignal.timeout(600000);
+
+
+  // Send the review request to the local Ollama API.
+  const response = await fetch('http://localhost:11434/api/chat', {
+    method: 'POST',
+    signal: timeoutSignal,
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      model: 'qwen3.5:9b',
+      messages: [
+        {
+          role: 'system',
+          content: systemPrompt
+        },
+        {
+          role: 'user',
+          content: `
 Original Requirement:
 ${requirement}
 
@@ -202,50 +206,50 @@ ${JSON.stringify(generatedCases, null, 2)}
 
 Review the generated test cases against the original requirement and QA analysis.
 `
+        }
+      ],
+      format: 'json',
+      stream: false,
+      options: {
+        temperature: 0.2
       }
-    ],
-    format: 'json',
-    stream: false,
-    options: {
-      temperature: 0.2
-    }
-  })
-});
+    })
+  });
 
-// Check whether Ollama successfully processed the request.
-if (!response.ok) {
-  throw new Error(
-    `Ollama API error: ${response.status} ${response.statusText}`
+  // Check whether Ollama successfully processed the request.
+  if (!response.ok) {
+    throw new Error(
+      `Ollama API error: ${response.status} ${response.statusText}`
+    );
+  }
+
+  // Read the response from Ollama.
+  const result = await response.json() as OllamaResponse;
+
+  // Convert the AI response from JSON text into an object.
+  const review: unknown = JSON.parse(result.message.content);
+
+  // Validate the AI-generated review.
+  if (!isTestCaseReviewResult(review)) {
+    throw new Error(
+      'Invalid AI response: incorrect review JSON structure.'
+    );
+  }
+
+  const consistentReview = enforceReviewConsistency(review);
+
+  const hasCompleteCoverage = hasCompleteReviewCoverage(
+    generatedCases,
+    consistentReview
   );
-}
 
-// Read the response from Ollama.
-const result = await response.json() as OllamaResponse;
+  if (!hasCompleteCoverage) {
+    throw new Error(
+      'Test case review is incomplete. Some test cases are missing, duplicated, or were never generated.'
+    );
+  }
 
-// Convert the AI response from JSON text into an object.
-const review: unknown = JSON.parse(result.message.content);
-
-// Validate the AI-generated review.
-if (!isTestCaseReviewResult(review)) {
-  throw new Error(
-    'Invalid AI response: incorrect review JSON structure.'
-  );
-}
-
-const consistentReview = enforceReviewConsistency(review);
-
-const hasCompleteCoverage = hasCompleteReviewCoverage(
-  generatedCases,
-  consistentReview
-);
-
-if (!hasCompleteCoverage) {
-  throw new Error(
-    'Test case review is incomplete. Some test cases are missing, duplicated, or were never generated.'
-  );
-}
-
-return consistentReview;
+  return consistentReview;
 
 
 }

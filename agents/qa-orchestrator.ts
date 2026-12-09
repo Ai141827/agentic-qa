@@ -1,8 +1,12 @@
 import { analyseRequirement } from './qa-analysis-agent';
 import { generateTestCases } from './test-case-generation-agent';
 import { reviewTestCases } from './test-case-review-agent';
+import { generatePlaywrightTests } from './playwright-test-automation-agent';
 
-export async function runQAWorkflow(requirement: string) {
+export async function runQAWorkflow(
+  requirement: string,
+  applicationUrl: string
+) {
 
   console.log('\nStarting Agentic QA Workflow...\n');
 
@@ -34,14 +38,28 @@ const reviewResult = await reviewTestCases(
 console.log('Test Case Review completed successfully.\n');
 
 
-// Step 4: Return the complete QA workflow result.
+// Step 4: Generate Playwright automation tests.
+console.log('Step 4: Running Playwright Automation Agent...\n');
+
+const automationResult = await generatePlaywrightTests({
+  requirement,
+  qaAnalysis,
+  generatedCases,
+  reviewResult,
+  applicationUrl
+});
+
+console.log('Playwright Test Generation completed successfully.\n');
+
+// Step 5: Return the complete QA workflow result.
 console.log('Agentic QA Workflow completed!\n');
 
 return {
   requirement,
   qaAnalysis,
   generatedCases,
-  reviewResult
+  reviewResult,
+  automationResult
 };
 
 }

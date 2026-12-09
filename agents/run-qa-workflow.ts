@@ -6,16 +6,44 @@ import { resolve } from 'node:path';
 async function main() {
 
   const requirement = `
-    As a registered user, I want to reset my password
-    using my registered email address so that I can
-    regain access to my account if I forget my password.
-  `;
+  As a registered user, I want to submit my registered email
+  address through the password reset form so that the system
+  can validate my email address and initiate a password reset
+  request.
+`;
 
 
   console.log('\nStarting Agentic QA Workflow...\n');
 
 try {
-  const result = await runQAWorkflow(requirement);
+  const result = await runQAWorkflow(
+  requirement,
+  'http://localhost:3000'
+);
+
+// Create the directory for generated Playwright tests
+const generatedTestsDirectory = resolve(
+  process.cwd(),
+  'tests/generated'
+);
+
+await mkdir(generatedTestsDirectory, { recursive: true });
+
+// Save each generated Playwright test as a TypeScript file
+for (const generatedTest of result.automationResult.generatedTests) {
+  const testFilePath = resolve(
+    generatedTestsDirectory,
+    generatedTest.testFileName
+  );
+
+  await writeFile(
+    testFilePath,
+    generatedTest.testCode,
+    'utf-8'
+  );
+
+  console.log(`Generated Playwright test saved to: ${testFilePath}`);
+}
 
 const reportsDirectory = resolve(process.cwd(), 'reports');
 
